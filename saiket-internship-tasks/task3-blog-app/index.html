@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simple Blog</title>
+<style>
+/* Shared look for all five mini-projects (copied into each file so every task stays standalone) */
+:root{--ink:#1c2541;--muted:#5b6478;--paper:#f4f6fb;--card:#fff;--line:#d9deea;--accent:#2457d6;--danger:#b3261e;--ok:#16794c}
+@media (prefers-color-scheme:dark){:root{--ink:#e8ecf8;--muted:#9aa4bd;--paper:#12172a;--card:#1b2238;--line:#2e3856;--accent:#7aa2ff;--danger:#ff8a80;--ok:#6fdca4}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px;background:var(--paper);color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif}
+main{max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px}
+h1{margin:0 0 4px;font-size:1.6rem}
+.sub{margin:0 0 20px;color:var(--muted)}
+label{display:block;margin:14px 0 4px;font-weight:bold}
+input,textarea,select{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+button{margin-top:16px;padding:10px 18px;font:inherit;font-weight:bold;color:#fff;background:var(--accent);border:0;border-radius:6px;cursor:pointer}
+button.ghost{background:transparent;color:var(--danger);border:1px solid var(--danger);margin:0;padding:4px 10px;font-size:.9rem}
+.msg{min-height:1.5em;margin-top:12px;font-weight:bold}
+.err{color:var(--danger)} .good{color:var(--ok)}
+
+textarea{min-height:110px;resize:vertical}
+.post{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:8px}
+.post h2{margin:0 0 2px;font-size:1.15rem}
+.post time{color:var(--muted);font-size:.85rem}
+.post p{white-space:pre-wrap;margin:8px 0 12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Simple Blog</h1>
+  <p class="sub">Write a post. It stays saved in this browser.</p>
+
+  <label for="title">Title</label>
+  <input id="title" type="text" maxlength="100">
+  <label for="body">Post</label>
+  <textarea id="body"></textarea>
+  <button id="publish">Publish post</button>
+  <div class="msg err" id="error" role="alert"></div>
+
+  <div id="posts"></div>
+</main>
+
+<script>
+const KEY = "blogPosts";
+const $ = (id) => document.getElementById(id);
+
+// Load posts from local storage (empty list if nothing is saved or the data is broken)
+function loadPosts() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; }
+  catch (e) { return []; }
+}
+function savePosts(list) {
+  try { localStorage.setItem(KEY, JSON.stringify(list)); }
+  catch (e) { $("error").textContent = "Could not save: browser storage is unavailable."; }
+}
+
+let posts = loadPosts();
+
+function render() {
+  const box = $("posts");
+  box.textContent = "";
+  if (posts.length === 0) {
+    const p = document.createElement("p");
+    p.className = "sub";
+    p.textContent = "No posts yet. Write your first one above.";
+    box.appendChild(p);
+    return;
+  }
+  posts.forEach((post) => {
+    // textContent (not innerHTML) keeps user text from running as code
+    const art = document.createElement("article");
+    art.className = "post";
+    const h = document.createElement("h2");  h.textContent = post.title;
+    const t = document.createElement("time"); t.textContent = new Date(post.id).toLocaleString();
+    const p = document.createElement("p");   p.textContent = post.body;
+    const del = document.createElement("button");
+    del.className = "ghost"; del.textContent = "Delete post";
+    del.addEventListener("click", () => deletePost(post.id));
+    art.append(h, t, p, del);
+    box.appendChild(art);
+  });
+}
+
+function addPost() {
+  const title = $("title").value.trim();
+  const body = $("body").value.trim();
+  if (!title || !body) { $("error").textContent = "Add both a title and some text."; return; }
+  $("error").textContent = "";
+  posts.unshift({ id: Date.now(), title, body });   // newest first; the timestamp doubles as a unique id
+  savePosts(posts);
+  $("title").value = ""; $("body").value = "";
+  render();
+}
+
+function deletePost(id) {
+  posts = posts.filter((p) => p.id !== id);
+  savePosts(posts);
+  render();
+}
+
+$("publish").addEventListener("click", addPost);
+render();
+</script>
+</body>
+</html>

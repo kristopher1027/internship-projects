@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loan EMI Calculator</title>
+<style>
+/* Shared look for all five mini-projects (copied into each file so every task stays standalone) */
+:root{--ink:#1c2541;--muted:#5b6478;--paper:#f4f6fb;--card:#fff;--line:#d9deea;--accent:#2457d6;--danger:#b3261e;--ok:#16794c}
+@media (prefers-color-scheme:dark){:root{--ink:#e8ecf8;--muted:#9aa4bd;--paper:#12172a;--card:#1b2238;--line:#2e3856;--accent:#7aa2ff;--danger:#ff8a80;--ok:#6fdca4}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px;background:var(--paper);color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif}
+main{max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px}
+h1{margin:0 0 4px;font-size:1.6rem}
+.sub{margin:0 0 20px;color:var(--muted)}
+label{display:block;margin:14px 0 4px;font-weight:bold}
+input,textarea,select{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+button{margin-top:16px;padding:10px 18px;font:inherit;font-weight:bold;color:#fff;background:var(--accent);border:0;border-radius:6px;cursor:pointer}
+button.ghost{background:transparent;color:var(--danger);border:1px solid var(--danger);margin:0;padding:4px 10px;font-size:.9rem}
+.msg{min-height:1.5em;margin-top:12px;font-weight:bold}
+.err{color:var(--danger)} .good{color:var(--ok)}
+
+.result{margin-top:20px;padding:16px;border:1px solid var(--line);border-radius:8px}
+.result .big{font-size:2rem;font-weight:bold;color:var(--accent)}
+.row{display:flex;justify-content:space-between;margin-top:6px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Loan EMI Calculator</h1>
+  <p class="sub">Find your monthly installment for a loan.</p>
+
+  <label for="principal">Loan amount (principal)</label>
+  <input id="principal" type="number" min="1" step="any" placeholder="e.g. 500000">
+
+  <label for="rate">Annual interest rate (%)</label>
+  <input id="rate" type="number" min="0" step="any" placeholder="e.g. 8.5">
+
+  <label for="tenure">Loan tenure</label>
+  <input id="tenure" type="number" min="1" step="any" placeholder="e.g. 5">
+  <select id="unit" aria-label="Tenure unit" style="margin-top:8px">
+    <option value="years">Years</option>
+    <option value="months">Months</option>
+  </select>
+
+  <button id="calc">Calculate EMI</button>
+  <div class="msg err" id="error" role="alert"></div>
+
+  <section class="result hidden" id="result" aria-live="polite">
+    <div>Monthly EMI</div>
+    <div class="big" id="emi"></div>
+    <div class="row"><span>Total interest</span><span id="interest"></span></div>
+    <div class="row"><span>Total payment</span><span id="total"></span></div>
+  </section>
+</main>
+
+<script>
+// EMI = P * R * (1+R)^N / ((1+R)^N - 1)
+//   P = principal, R = monthly rate (annual % / 12 / 100), N = months
+function calculateEMI(P, annualRate, N) {
+  const R = annualRate / 12 / 100;
+  if (R === 0) return P / N;               // 0% interest: simple division (formula would divide by 0)
+  const growth = Math.pow(1 + R, N);       // (1+R)^N
+  return (P * R * growth) / (growth - 1);
+}
+
+const $ = (id) => document.getElementById(id);
+const money = (n) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+$("calc").addEventListener("click", () => {
+  const P = parseFloat($("principal").value);
+  const rate = parseFloat($("rate").value);
+  let N = parseFloat($("tenure").value);
+  if ($("unit").value === "years") N *= 12;   // convert years to months
+
+  // Input validation
+  if (!(P > 0) || isNaN(rate) || rate < 0 || !(N >= 1)) {
+    $("result").classList.add("hidden");
+    $("error").textContent = "Enter a loan amount above 0, a rate of 0 or more, and a tenure of at least 1 month.";
+    return;
+  }
+  $("error").textContent = "";
+
+  const emi = calculateEMI(P, rate, N);
+  const total = emi * N;
+  $("emi").textContent = money(emi);
+  $("total").textContent = money(total);
+  $("interest").textContent = money(total - P);
+  $("result").classList.remove("hidden");
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact Book</title>
+<style>
+/* Shared look for all five mini-projects (copied into each file so every task stays standalone) */
+:root{--ink:#1c2541;--muted:#5b6478;--paper:#f4f6fb;--card:#fff;--line:#d9deea;--accent:#2457d6;--danger:#b3261e;--ok:#16794c}
+@media (prefers-color-scheme:dark){:root{--ink:#e8ecf8;--muted:#9aa4bd;--paper:#12172a;--card:#1b2238;--line:#2e3856;--accent:#7aa2ff;--danger:#ff8a80;--ok:#6fdca4}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px;background:var(--paper);color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif}
+main{max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px}
+h1{margin:0 0 4px;font-size:1.6rem}
+.sub{margin:0 0 20px;color:var(--muted)}
+label{display:block;margin:14px 0 4px;font-weight:bold}
+input,textarea,select{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+button{margin-top:16px;padding:10px 18px;font:inherit;font-weight:bold;color:#fff;background:var(--accent);border:0;border-radius:6px;cursor:pointer}
+button.ghost{background:transparent;color:var(--danger);border:1px solid var(--danger);margin:0;padding:4px 10px;font-size:.9rem}
+.msg{min-height:1.5em;margin-top:12px;font-weight:bold}
+.err{color:var(--danger)} .good{color:var(--ok)}
+
+.contact{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:8px}
+.contact strong{display:block}
+.contact span{color:var(--muted);font-size:.92rem;display:block}
+h2{font-size:1.2rem;margin:28px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Contact Book</h1>
+  <p class="sub">Add, search, and delete contacts.</p>
+
+  <label for="name">Name</label>
+  <input id="name" type="text">
+  <label for="phone">Phone number</label>
+  <input id="phone" type="tel">
+  <label for="email">Email</label>
+  <input id="email" type="email">
+  <button id="add">Add contact</button>
+  <div class="msg err" id="error" role="alert"></div>
+
+  <h2>Contacts</h2>
+  <label for="search">Search by name</label>
+  <input id="search" type="search" placeholder="Start typing a name">
+  <div id="list"></div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// Contacts live in an array of objects: { id, name, phone, email }
+// (also copied to local storage so they survive a page refresh)
+let contacts = [];
+try { contacts = JSON.parse(localStorage.getItem("contacts")) || []; } catch (e) { contacts = []; }
+
+function save() {
+  try { localStorage.setItem("contacts", JSON.stringify(contacts)); } catch (e) {}
+}
+
+function render() {
+  const term = $("search").value.trim().toLowerCase();
+  // Search: keep only contacts whose name contains the typed text
+  const shown = contacts.filter((c) => c.name.toLowerCase().includes(term));
+  const box = $("list");
+  box.textContent = "";
+
+  if (shown.length === 0) {
+    const p = document.createElement("p");
+    p.className = "sub";
+    p.textContent = contacts.length === 0 ? "No contacts yet. Add one above." : "No contacts match that name.";
+    box.appendChild(p);
+    return;
+  }
+  shown.forEach((c) => {
+    const row = document.createElement("div");
+    row.className = "contact";
+    const info = document.createElement("div");
+    const n = document.createElement("strong"); n.textContent = c.name;
+    const ph = document.createElement("span");  ph.textContent = c.phone;
+    const em = document.createElement("span");  em.textContent = c.email;
+    info.append(n, ph, em);
+    const del = document.createElement("button");
+    del.className = "ghost"; del.textContent = "Delete";
+    del.setAttribute("aria-label", "Delete " + c.name);
+    del.addEventListener("click", () => { contacts = contacts.filter((x) => x.id !== c.id); save(); render(); });
+    row.append(info, del);
+    box.appendChild(row);
+  });
+}
+
+$("add").addEventListener("click", () => {
+  const name = $("name").value.trim(), phone = $("phone").value.trim(), email = $("email").value.trim();
+  if (!name || !phone || !email) { $("error").textContent = "Fill in name, phone number, and email."; return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $("error").textContent = "That email address doesn't look right."; return; }
+  if (!/^[0-9+\-\s()]{5,20}$/.test(phone)) { $("error").textContent = "Use digits, spaces, + or - in the phone number."; return; }
+  $("error").textContent = "";
+  contacts.push({ id: Date.now(), name, phone, email });
+  contacts.sort((a, b) => a.name.localeCompare(b.name));   // keep the list alphabetical
+  save();
+  $("name").value = $("phone").value = $("email").value = "";
+  render();
+});
+
+$("search").addEventListener("input", render);
+render();
+</script>
+</body>
+</html>

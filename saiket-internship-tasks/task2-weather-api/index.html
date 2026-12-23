@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather Finder</title>
+<style>
+/* Shared look for all five mini-projects (copied into each file so every task stays standalone) */
+:root{--ink:#1c2541;--muted:#5b6478;--paper:#f4f6fb;--card:#fff;--line:#d9deea;--accent:#2457d6;--danger:#b3261e;--ok:#16794c}
+@media (prefers-color-scheme:dark){:root{--ink:#e8ecf8;--muted:#9aa4bd;--paper:#12172a;--card:#1b2238;--line:#2e3856;--accent:#7aa2ff;--danger:#ff8a80;--ok:#6fdca4}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px;background:var(--paper);color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif}
+main{max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px}
+h1{margin:0 0 4px;font-size:1.6rem}
+.sub{margin:0 0 20px;color:var(--muted)}
+label{display:block;margin:14px 0 4px;font-weight:bold}
+input,textarea,select{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+button{margin-top:16px;padding:10px 18px;font:inherit;font-weight:bold;color:#fff;background:var(--accent);border:0;border-radius:6px;cursor:pointer}
+button.ghost{background:transparent;color:var(--danger);border:1px solid var(--danger);margin:0;padding:4px 10px;font-size:.9rem}
+.msg{min-height:1.5em;margin-top:12px;font-weight:bold}
+.err{color:var(--danger)} .good{color:var(--ok)}
+
+.card{margin-top:20px;padding:16px;border:1px solid var(--line);border-radius:8px}
+.temp{font-size:2.4rem;font-weight:bold;color:var(--accent)}
+.row{display:flex;justify-content:space-between;margin-top:6px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Weather Finder</h1>
+  <p class="sub">Type a city to see the current weather. Uses the free Open-Meteo API (no key needed).</p>
+
+  <label for="city">City</label>
+  <input id="city" type="text" placeholder="e.g. Lagos" autocomplete="off">
+  <button id="go">Get weather</button>
+  <div class="msg" id="status" role="status"></div>
+
+  <section class="card hidden" id="card" aria-live="polite">
+    <div id="place"></div>
+    <div class="temp" id="temp"></div>
+    <div id="desc"></div>
+    <div class="row"><span>Humidity</span><span id="hum"></span></div>
+    <div class="row"><span>Wind</span><span id="wind"></span></div>
+  </section>
+</main>
+
+<script>
+// Weather codes from the API mapped to plain words
+const CODES = {0:"Clear sky",1:"Mostly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Fog",
+  51:"Light drizzle",53:"Drizzle",55:"Heavy drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",
+  71:"Light snow",73:"Snow",75:"Heavy snow",80:"Rain showers",81:"Rain showers",82:"Violent showers",
+  95:"Thunderstorm",96:"Thunderstorm with hail",99:"Thunderstorm with hail"};
+
+const $ = (id) => document.getElementById(id);
+function setStatus(text, cls) { $("status").textContent = text; $("status").className = "msg " + (cls || ""); }
+
+async function getWeather(city) {
+  // Step 1: turn the city name into coordinates
+  const geoRes = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(city));
+  if (!geoRes.ok) throw new Error("Could not reach the location service.");
+  const geo = await geoRes.json();
+  if (!geo.results || geo.results.length === 0) throw new Error('No city found called "' + city + '".');
+  const place = geo.results[0];
+
+  // Step 2: ask for the current weather at those coordinates
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude +
+    "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code";
+  const wRes = await fetch(url);
+  if (!wRes.ok) throw new Error("Could not load the weather data.");
+  const data = await wRes.json();
+  return { place, current: data.current, units: data.current_units };
+}
+
+async function search() {
+  const city = $("city").value.trim();
+  if (!city) { setStatus("Enter a city name first.", "err"); return; }
+  setStatus("Loading…");
+  $("card").classList.add("hidden");
+  try {
+    const { place, current, units } = await getWeather(city);
+    $("place").textContent = place.name + (place.country ? ", " + place.country : "");
+    $("temp").textContent = current.temperature_2m + units.temperature_2m;
+    $("desc").textContent = CODES[current.weather_code] || "Conditions unavailable";
+    $("hum").textContent = current.relative_humidity_2m + units.relative_humidity_2m;
+    $("wind").textContent = current.wind_speed_10m + " " + units.wind_speed_10m;
+    $("card").classList.remove("hidden");
+    setStatus("");
+  } catch (e) {
+    // Covers network failures and our own "city not found" errors
+    setStatus(e.message || "Something went wrong. Check your connection and try again.", "err");
+  }
+}
+
+$("go").addEventListener("click", search);
+$("city").addEventListener("keydown", (e) => { if (e.key === "Enter") search(); });
+</script>
+</body>
+</html>
